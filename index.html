@@ -1,0 +1,1529 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>业务需求评审助手</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --panel-soft: #f9fbff;
+      --line: #dbe3ee;
+      --line-strong: #c8d4e3;
+      --text: #172033;
+      --muted: #66758a;
+      --brand: #2563eb;
+      --brand-soft: #eaf1ff;
+      --green: #0f8f5f;
+      --green-soft: #e9f8f1;
+      --amber: #b76a00;
+      --amber-soft: #fff6df;
+      --red: #c2410c;
+      --red-soft: #fff1e9;
+      --shadow: 0 14px 34px rgba(37, 54, 83, 0.09);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background: var(--bg);
+      font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .topbar {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.94);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 21px;
+      letter-spacing: 0;
+    }
+
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .version {
+      flex: 0 0 auto;
+      color: var(--muted);
+      background: var(--panel-soft);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-size: 12px;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(360px, 0.9fr) minmax(480px, 1.1fr);
+      gap: 16px;
+      padding: 16px;
+      min-height: 0;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel-soft);
+    }
+
+    .panel-head h2 {
+      margin: 0 0 5px;
+      font-size: 17px;
+    }
+
+    .panel-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .chat-panel {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: calc(100vh - 98px);
+    }
+
+    .chat {
+      padding: 16px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .message {
+      display: grid;
+      gap: 5px;
+      max-width: 92%;
+    }
+
+    .message.user {
+      align-self: flex-end;
+    }
+
+    .speaker {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .bubble {
+      padding: 11px 12px;
+      border-radius: 8px;
+      line-height: 1.65;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+
+    .assistant .bubble {
+      background: var(--brand-soft);
+      border: 1px solid #d7e4ff;
+    }
+
+    .user .bubble {
+      background: #edf7f2;
+      border: 1px solid #cfecdd;
+    }
+
+    .input-area {
+      display: grid;
+      gap: 10px;
+      padding: 14px;
+      border-top: 1px solid var(--line);
+      background: #fff;
+    }
+
+    textarea, input, select {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      padding: 10px 11px;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+    }
+
+    textarea:focus, input:focus, select:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .evidence-upload {
+      display: grid;
+      gap: 10px;
+      border: 1px dashed #bfd0e7;
+      border-radius: 8px;
+      padding: 12px;
+      background: #fbfdff;
+    }
+
+    .evidence-upload[hidden] {
+      display: none;
+    }
+
+    .upload-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .upload-title {
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .upload-tip {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .file-input {
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .upload-button {
+      display: inline-flex;
+      min-height: 34px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #cfe0ff;
+      border-radius: 8px;
+      padding: 7px 11px;
+      color: var(--brand);
+      background: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+      gap: 10px;
+    }
+
+    .image-card {
+      display: grid;
+      gap: 6px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px;
+      background: #fff;
+    }
+
+    .image-card img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #eef2f7;
+    }
+
+    .image-meta {
+      min-width: 0;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .remove-image {
+      min-height: 28px;
+      border-radius: 6px;
+      color: var(--red);
+      background: var(--red-soft);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      min-height: 38px;
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: #fff;
+      background: var(--brand);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .btn.secondary {
+      color: var(--text);
+      background: #eef2f7;
+      border: 1px solid var(--line);
+    }
+
+    .btn.ghost {
+      color: var(--brand);
+      background: transparent;
+      border: 1px solid #cfe0ff;
+    }
+
+    .progress-text {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .report-panel {
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      min-height: calc(100vh - 98px);
+    }
+
+    .report-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 14px 0;
+      background: #fff;
+      overflow-x: auto;
+    }
+
+    .tab {
+      color: var(--muted);
+      background: #f0f4f9;
+      border: 1px solid var(--line);
+      border-bottom-color: var(--line);
+      border-radius: 999px;
+      padding: 8px 12px;
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .tab.active {
+      color: var(--brand);
+      background: var(--brand-soft);
+      border-color: #cfe0ff;
+    }
+
+    .report-body {
+      padding: 14px;
+      overflow: auto;
+    }
+
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+
+    .score-card {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 14px;
+      align-items: center;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel-soft);
+      margin-bottom: 14px;
+    }
+
+    .score {
+      width: 96px;
+      height: 96px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: conic-gradient(var(--brand) calc(var(--score, 0) * 1%), #e7edf5 0);
+      position: relative;
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .score::before {
+      content: "";
+      position: absolute;
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: #fff;
+    }
+
+    .score span {
+      position: relative;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      width: fit-content;
+      align-items: center;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .status-ready { color: var(--green); background: var(--green-soft); }
+    .status-more { color: var(--amber); background: var(--amber-soft); }
+    .status-clarify { color: var(--red); background: var(--red-soft); }
+
+    .score-copy {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 13px;
+    }
+
+    .section {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 13px;
+      background: #fff;
+      margin-bottom: 12px;
+    }
+
+    .section h3 {
+      margin: 0 0 10px;
+      font-size: 15px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: grid;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .value {
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+      line-height: 1.55;
+      color: var(--text);
+      background: #fbfdff;
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+
+    .full { grid-column: 1 / -1; }
+
+    .list {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .list li {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+      line-height: 1.55;
+      background: #fbfdff;
+      font-size: 13px;
+    }
+
+    .list li.good {
+      border-color: #c8ead8;
+      background: #f3fbf7;
+    }
+
+    .list li.warn {
+      border-color: #f2dfab;
+      background: #fffaf0;
+    }
+
+    .supplement-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .supplement-grid textarea {
+      min-height: 76px;
+    }
+
+    .summary {
+      width: 100%;
+      min-height: 420px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.65;
+      background: #fbfdff;
+    }
+
+    .empty {
+      color: var(--muted);
+    }
+
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .chat-panel, .report-panel {
+        min-height: auto;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .workspace {
+        padding: 10px;
+      }
+
+      .score-card, .grid, .supplement-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .full { grid-column: auto; }
+    }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+
+      .topbar,
+      .chat-panel,
+      .report-actions,
+      .tabs {
+        display: none !important;
+      }
+
+      .app,
+      .workspace {
+        display: block;
+        min-height: auto;
+        padding: 0;
+      }
+
+      .report-panel {
+        display: block;
+        min-height: auto;
+        border: 0;
+        box-shadow: none;
+      }
+
+      .panel-head {
+        background: #fff;
+        border-bottom: 1px solid #dbe3ee;
+      }
+
+      .report-body {
+        overflow: visible;
+        padding: 12px 0 0;
+      }
+
+      .section,
+      .score-card {
+        break-inside: avoid;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>业务需求评审助手</h1>
+        <p>先把你的需求背景、问题证据和预期结果说清楚，填完后会生成一份可以直接发给产研的需求报告。</p>
+      </div>
+      <div class="version">v1.1.0 · 2026-05-19</div>
+    </header>
+
+    <section class="workspace">
+      <article class="panel chat-panel">
+        <div class="panel-head">
+          <h2>AI 对话式自检</h2>
+          <p>按提示一步步回答就行，不需要一开始想得很完整；我会帮你把问题、场景、证据和预期结果整理清楚。</p>
+        </div>
+
+        <div class="chat" id="chat"></div>
+
+        <div class="input-area">
+          <textarea id="answerInput" placeholder="请先用一句话描述你的需求或想法，例如：我想增加一个自动提醒功能。"></textarea>
+          <div class="evidence-upload" id="evidenceUpload" hidden>
+            <div class="upload-head">
+              <div>
+                <div class="upload-title">上传问题凭证</div>
+                <div class="upload-tip">支持截图、聊天记录、业务现场照片等图片。图片会保存在当前浏览器里。</div>
+              </div>
+              <label class="upload-button" for="evidenceFiles">选择图片</label>
+              <input class="file-input" id="evidenceFiles" type="file" accept="image/*" multiple />
+            </div>
+            <div class="image-grid" id="evidencePreview"></div>
+          </div>
+          <div class="actions">
+            <span class="progress-text" id="progressText">第 1 步 / 10 步</span>
+            <div class="button-row">
+              <button class="btn secondary" id="backBtn" type="button">上一步</button>
+              <button class="btn secondary" id="skipBtn" type="button">先跳过</button>
+              <button class="btn ghost" id="resetBtn" type="button">重新开始</button>
+              <button class="btn" id="nextBtn" type="button">发送并继续</button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel report-panel">
+        <div class="panel-head">
+          <h2>需求报告</h2>
+          <p>自检完成后生成可评估、可转发的需求报告 PDF，发给产研继续评估。</p>
+        </div>
+
+        <div class="report-actions">
+          <button class="btn" type="button" onclick="printRequirementReport()">生成 PDF</button>
+          <button class="btn secondary" type="button" onclick="copySubmissionPackage()">复制报告文本</button>
+        </div>
+
+        <div class="report-body">
+          <section class="tab-view active" id="businessView"></section>
+          <section class="tab-view" id="productView"></section>
+          <section class="tab-view" id="ownerView"></section>
+          <section class="tab-view" id="supplementView"></section>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const VERSION = "v1.1.0";
+    const STORAGE_KEY = "requirement-review-assistant-v1.1.0";
+
+    const questions = [
+      {
+        key: "initial",
+        speaker: "踏冰的小助手",
+        text: "请先用一句话描述你的需求或想法。可以先说“我想要什么”，后面我会帮你一起拆成“到底要解决什么问题”。",
+        label: "初始想法"
+      },
+      {
+        key: "problem",
+        speaker: "踏冰的小助手",
+        text: "这个想法背后，最想解决的具体问题是什么？请尽量描述现象，不急着描述功能。",
+        label: "问题描述"
+      },
+      {
+        key: "user",
+        speaker: "踏冰的小助手",
+        text: "这个问题主要影响谁？可以写角色或人群，比如小B、C、KA运营、供应链BD、商运、财务等。",
+        label: "影响对象"
+      },
+      {
+        key: "scenario",
+        speaker: "踏冰的小助手",
+        text: "这个问题一般是在什么具体场景下发生的？可以按一次真实经历讲：谁在做什么、走到哪一步、哪里卡住了，或者哪里做起来很困难。",
+        label: "具体场景与卡点"
+      },
+      {
+        key: "evidence",
+        speaker: "踏冰的小助手",
+        text: "有什么证据能证明这个问题存在？可以是数据、截图、客户反馈、具体案例；如果暂时没有，也请说明目前依据是什么。",
+        label: "问题证据"
+      },
+      {
+        key: "impact",
+        speaker: "踏冰的小助手",
+        text: "如果先不做这件事，实际会有什么麻烦？比如阻碍GMV增长、效率低、用户会投诉、有风险等。",
+        label: "不解决的影响"
+      },
+      {
+        key: "outcome",
+        speaker: "踏冰的小助手",
+        text: "你期望解决后出现什么可观察变化？可以是处理时长、转化率、投诉量、人工操作次数、错误率、使用频次等。",
+        label: "预期结果与衡量"
+      },
+      {
+        key: "timing",
+        speaker: "踏冰的小助手",
+        text: "有没有必须赶上的时间节点或业务背景？如果没有，可以写“暂无明确时间节点”。",
+        label: "时间节点"
+      },
+      {
+        key: "solution",
+        speaker: "踏冰的小助手",
+        text: "你目前想到的解决方式是什么？这不是最终方案，只是帮助我们理解你的判断。",
+        label: "当前解决思路"
+      },
+      {
+        key: "validation",
+        speaker: "踏冰的小助手",
+        text: "在正式开发前，有没有不用开发也能先验证的办法？比如人工试跑、配置调整、小范围试点、运营规则调整。",
+        label: "非开发验证方式"
+      }
+    ];
+
+    const state = loadState();
+
+    function defaultState() {
+      return {
+        step: 0,
+        completed: false,
+        answers: {},
+        followUps: {},
+        skipped: {},
+        pendingFollowUp: null,
+        evidenceImages: [],
+        messages: [],
+        supplement: {
+          systems: "",
+          teams: "",
+          effort: "",
+          risks: "",
+          dependencies: "",
+          ownerDecision: ""
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultState();
+        if (!Array.isArray(saved.evidenceImages)) saved.evidenceImages = [];
+        if (!saved.followUps) saved.followUps = {};
+        if (!saved.skipped) saved.skipped = {};
+        if (!("pendingFollowUp" in saved)) saved.pendingFollowUp = null;
+        if (typeof saved.completed !== "boolean") saved.completed = false;
+        return saved;
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function init() {
+      if (!state.messages.length) {
+        state.messages.push({
+          role: "assistant",
+          speaker: questions[0].speaker,
+          text: questions[0].text
+        });
+      }
+      bindEvents();
+      render();
+    }
+
+    function bindEvents() {
+      document.getElementById("nextBtn").addEventListener("click", submitAnswer);
+      document.getElementById("backBtn").addEventListener("click", goBack);
+      document.getElementById("skipBtn").addEventListener("click", skipCurrent);
+      document.getElementById("resetBtn").addEventListener("click", resetAll);
+      document.getElementById("evidenceFiles").addEventListener("change", handleEvidenceFiles);
+      document.getElementById("evidencePreview").addEventListener("click", removeEvidenceImage);
+      document.getElementById("answerInput").addEventListener("keydown", (event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key === "Enter") submitAnswer();
+      });
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.addEventListener("click", () => switchTab(tab.dataset.tab));
+      });
+    }
+
+    function submitAnswer() {
+      if (state.completed) {
+        printRequirementReport();
+        return;
+      }
+
+      const input = document.getElementById("answerInput");
+      const value = input.value.trim();
+
+      const current = questions[state.step];
+      if (state.pendingFollowUp) {
+        if (!value) return;
+        state.followUps[state.pendingFollowUp.key] = {
+          question: state.pendingFollowUp.text,
+          answer: value,
+          skipped: false,
+          reason: state.pendingFollowUp.reason
+        };
+        state.messages.push({ role: "user", speaker: "业务", text: value });
+        state.pendingFollowUp = null;
+        advanceQuestion();
+        input.value = "";
+        saveState();
+        render();
+        return;
+      }
+
+      if (!value && current.key !== "evidence") return;
+      if (!value && current.key === "evidence" && !state.evidenceImages.length) return;
+      const answerText = value || `已上传 ${state.evidenceImages.length} 张图片凭证`;
+      state.answers[current.key] = answerText;
+      delete state.skipped[current.key];
+      state.messages.push({ role: "user", speaker: "业务", text: answerText });
+
+      const followUp = getFollowUp(current, answerText);
+      if (followUp) {
+        state.pendingFollowUp = followUp;
+        state.messages.push({ role: "assistant", speaker: "踏冰的小助手", text: followUp.text });
+        input.placeholder = "继续回答，按 Command/Ctrl + Enter 可快速发送。";
+      } else {
+        advanceQuestion();
+      }
+
+      input.value = "";
+      saveState();
+      render();
+    }
+
+    function skipCurrent() {
+      if (state.completed) return;
+      const current = questions[state.step];
+      if (state.pendingFollowUp) {
+        state.followUps[state.pendingFollowUp.key] = {
+          question: state.pendingFollowUp.text,
+          answer: "暂时说不清，先跳过",
+          skipped: true,
+          reason: state.pendingFollowUp.reason
+        };
+        state.messages.push({ role: "user", speaker: "业务", text: "暂时说不清，先跳过" });
+        state.pendingFollowUp = null;
+        advanceQuestion();
+      } else {
+        state.answers[current.key] = "暂时说不清，先跳过";
+        state.skipped[current.key] = true;
+        state.messages.push({ role: "user", speaker: "业务", text: "暂时说不清，先跳过" });
+        advanceQuestion();
+      }
+      document.getElementById("answerInput").value = "";
+      saveState();
+      render();
+    }
+
+    function advanceQuestion() {
+      if (state.step < questions.length - 1) {
+        state.step += 1;
+        const next = questions[state.step];
+        state.messages.push({ role: "assistant", speaker: next.speaker, text: next.text });
+      } else {
+        state.completed = true;
+        state.messages.push({
+          role: "assistant",
+          speaker: "踏冰的小助手",
+          text: "自检完成。接下来请看右侧需求报告：如果有黄色提示，建议先补充；如果内容没问题，点击「生成 PDF」，把需求报告发给产研评估。"
+        });
+      }
+    }
+
+    function goBack() {
+      if (state.pendingFollowUp) {
+        const current = questions[state.step];
+        delete state.answers[current.key];
+        state.pendingFollowUp = null;
+        state.messages = state.messages.slice(0, Math.max(1, state.messages.length - 2));
+        saveState();
+        render();
+        return;
+      }
+      if (state.step === 0) return;
+      if (state.completed) {
+        state.completed = false;
+        const current = questions[state.step];
+        delete state.answers[current.key];
+        delete state.followUps[current.key];
+        delete state.skipped[current.key];
+        state.messages = state.messages.slice(0, Math.max(1, state.messages.length - 2));
+        saveState();
+        render();
+        return;
+      }
+      state.step -= 1;
+      const current = questions[state.step];
+      delete state.answers[current.key];
+      delete state.followUps[current.key];
+      delete state.skipped[current.key];
+      state.messages = state.messages.slice(0, Math.max(1, state.messages.length - 2));
+      saveState();
+      render();
+    }
+
+    function resetAll() {
+      if (!confirm("确认重新开始？当前浏览器内保存的这份自检内容会被清空。")) return;
+      const fresh = defaultState();
+      Object.keys(state).forEach((key) => delete state[key]);
+      Object.assign(state, fresh);
+      state.messages.push({
+        role: "assistant",
+        speaker: questions[0].speaker,
+        text: questions[0].text
+      });
+      saveState();
+      render();
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.classList.toggle("active", tab.dataset.tab === name);
+      });
+      document.querySelectorAll(".tab-view").forEach((view) => {
+        view.classList.toggle("active", view.id === `${name}View`);
+      });
+    }
+
+    function render() {
+      renderChat();
+      renderEvidenceUpload();
+      renderProgress();
+      renderBusinessReport();
+      renderProductReport();
+      renderOwnerReport();
+      renderSupplement();
+    }
+
+    function renderChat() {
+      const chat = document.getElementById("chat");
+      chat.innerHTML = state.messages.map((message) => `
+        <div class="message ${message.role}">
+          <div class="speaker">${escapeHtml(message.speaker)}</div>
+          <div class="bubble">${escapeHtml(message.text)}</div>
+        </div>
+      `).join("");
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function renderProgress() {
+      const answered = Object.keys(state.answers).length;
+      const input = document.getElementById("answerInput");
+      document.getElementById("progressText").textContent = state.completed
+        ? "自检已完成"
+        : (state.pendingFollowUp ? `正在补充：${currentQuestion().label}` : `已回答 ${answered} / ${questions.length} 项`);
+      document.getElementById("backBtn").disabled = state.step === 0;
+      document.getElementById("skipBtn").hidden = state.completed || (!state.pendingFollowUp && state.step === 0);
+      document.getElementById("nextBtn").textContent = state.completed ? "生成需求报告 PDF" : (state.pendingFollowUp ? "发送补充" : (state.step >= questions.length - 1 ? "完成自检" : "发送并继续"));
+      input.disabled = state.completed;
+      input.placeholder = state.completed
+        ? "自检已完成。需要修改内容可以点“上一步”，确认无误后点“生成需求报告 PDF”。"
+        : (state.pendingFollowUp ? "补充一下就好；如果暂时说不清，可以点“先跳过”。" : (state.step === 0 ? "请先用一句话描述你的需求或想法，例如：我想增加一个自动提醒功能。" : "继续回答，按 Command/Ctrl + Enter 可快速发送。"));
+    }
+
+    function currentQuestion() {
+      return questions[state.step];
+    }
+
+    function renderEvidenceUpload() {
+      const upload = document.getElementById("evidenceUpload");
+      const preview = document.getElementById("evidencePreview");
+      const isEvidenceStep = questions[state.step]?.key === "evidence";
+      upload.hidden = !isEvidenceStep || state.completed;
+      preview.innerHTML = state.evidenceImages.map((image) => `
+        <div class="image-card">
+          <img src="${escapeHtml(image.dataUrl)}" alt="${escapeHtml(image.name)}" />
+          <div class="image-meta" title="${escapeHtml(image.name)}">${escapeHtml(image.name)}</div>
+          <button class="remove-image" type="button" data-id="${escapeHtml(image.id)}">删除</button>
+        </div>
+      `).join("");
+    }
+
+    async function handleEvidenceFiles(event) {
+      const files = Array.from(event.target.files || []).filter((file) => file.type.startsWith("image/"));
+      if (!files.length) return;
+      const remaining = Math.max(0, 9 - state.evidenceImages.length);
+      const selected = files.slice(0, remaining);
+      if (files.length > selected.length) alert("最多上传 9 张图片凭证。");
+
+      for (const file of selected) {
+        const dataUrl = await resizeImage(file);
+        state.evidenceImages.push({
+          id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          dataUrl
+        });
+      }
+      event.target.value = "";
+      saveState();
+      render();
+    }
+
+    function removeEvidenceImage(event) {
+      const button = event.target.closest(".remove-image");
+      if (!button) return;
+      state.evidenceImages = state.evidenceImages.filter((image) => image.id !== button.dataset.id);
+      saveState();
+      render();
+    }
+
+    function resizeImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxSide = 1280;
+            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.82));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function getFollowUp(question, answer) {
+      if (state.followUps[question.key] || state.skipped[question.key]) return null;
+
+      const text = answer.trim();
+      const vagueWords = ["提升体验", "优化体验", "优化流程", "提高效率", "提升效率", "方便管理", "更方便", "更高效", "不好用", "有风险", "有问题"];
+      const unknownWords = ["不知道", "不清楚", "没想好", "没有想到", "暂无", "暂时没有", "看情况"];
+      const featureWords = ["增加", "新增", "做一个", "开发", "功能", "按钮", "页面", "系统", "提醒", "导出", "报表", "模块"];
+      const problemWords = ["问题", "导致", "影响", "无法", "不能", "经常", "卡", "错", "慢", "投诉", "风险", "困难"];
+
+      const tooShort = text.length > 0 && text.length < 8;
+      const vague = vagueWords.some((word) => text.includes(word)) && text.length < 28;
+      const unknown = unknownWords.some((word) => text.includes(word)) && text.length < 16;
+      const featureFirst = featureWords.some((word) => text.includes(word)) && !problemWords.some((word) => text.includes(word));
+
+      if (question.key === "initial" && featureFirst) {
+        return followUp(question, "你提到的是一个想做的功能。它主要想解决哪个具体问题？可以先不用讲方案，只讲现在遇到的麻烦。", "只说功能，缺少问题");
+      }
+
+      if (question.key === "problem" && (tooShort || vague || featureFirst)) {
+        return followUp(question, "这个问题具体表现是什么？比如谁在什么情况下会遇到、会出现什么现象。", "问题描述不够具体");
+      }
+
+      if (question.key === "user" && (tooShort || unknown)) {
+        return followUp(question, "先按你最确定的写就行：这个问题最先影响谁？小B、C、KA运营、供应链BD、商运、财务里更像是哪一类？", "影响对象不清楚");
+      }
+
+      if (question.key === "scenario" && (tooShort || vague || !hasScenarioClue(text))) {
+        return followUp(question, "能不能按一次真实经历讲一下？比如某个角色要完成什么事，走到哪一步，哪里卡住或做起来很费劲。", "缺少真实场景");
+      }
+
+      if (question.key === "evidence" && !state.evidenceImages.length && (tooShort || unknown || vague)) {
+        return followUp(question, "有没有一张截图、一条反馈、一个客户案例，或者一个你们最近遇到的具体例子？没有数据也可以先写具体案例。", "证据不足");
+      }
+
+      if (question.key === "impact" && (tooShort || vague || unknown)) {
+        return followUp(question, "这里可以更直白一点：如果不做，是影响GMV、效率、投诉、风险，还是会让某些同事反复人工处理？", "影响不够明确");
+      }
+
+      if (question.key === "outcome" && (tooShort || vague || unknown || !hasOutcomeClue(text))) {
+        return followUp(question, "做完以后，你希望看到什么变化？比如GMV有提升、处理时间变短、投诉变少、人工操作变少，先写一个你觉得能观察到的变化就行。", "结果不可衡量");
+      }
+
+      return null;
+    }
+
+    function followUp(question, text, reason) {
+      return {
+        key: question.key,
+        label: question.label,
+        text,
+        reason
+      };
+    }
+
+    function hasScenarioClue(text) {
+      const clues = ["当", "在", "每次", "比如", "例如", "时候", "流程", "步骤", "环节", "操作", "处理", "审核", "下单", "付款", "发货", "对账"];
+      return clues.some((word) => text.includes(word)) || text.length >= 24;
+    }
+
+    function hasOutcomeClue(text) {
+      const clues = ["GMV", "增长", "提升", "减少", "降低", "变短", "变少", "投诉", "风险", "时间", "次数", "比例", "转化", "%", "分钟", "小时", "天"];
+      return clues.some((word) => text.includes(word));
+    }
+
+    function scoreReport() {
+      const checks = [
+        { key: "problem", name: "问题清晰度", hint: "建议补充具体问题和发生条件。" },
+        { key: "user", name: "影响对象", hint: "建议说明谁被影响、影响频率如何。" },
+        { key: "scenario", name: "具体场景", hint: "建议补充一次真实发生的场景：谁在做什么、走到哪一步、哪里卡住了，或者哪里做起来很困难。" },
+        { key: "evidence", name: "问题证据", hint: "建议补充数据、截图、反馈或具体案例。" },
+        { key: "impact", name: "业务影响", hint: "建议说清楚如果先不做，实际会多出哪些麻烦或成本。" },
+        { key: "outcome", name: "衡量方式", hint: "建议补充可观察指标，哪怕先写预估口径。" },
+        { key: "timing", name: "时间背景", hint: "建议补充是否有活动、节点或管理要求。" },
+        { key: "validation", name: "验证方式", hint: "建议思考是否能先小范围验证。" }
+      ];
+
+      const details = checks.map((check) => {
+        const followUpAnswer = state.followUps[check.key] && !state.followUps[check.key].skipped ? state.followUps[check.key].answer : "";
+        const value = `${state.answers[check.key] || ""} ${followUpAnswer}`.trim();
+        const weakWords = ["提升体验", "优化流程", "方便管理", "更高效", "不好用", "看情况"];
+        const tooShort = value.length > 0 && value.length < 8;
+        const vague = weakWords.some((word) => value.includes(word)) && value.length < 24;
+        const hasEvidenceImages = check.key === "evidence" && state.evidenceImages.length > 0;
+        const skipped = state.skipped[check.key] || state.followUps[check.key]?.skipped;
+        const passed = !skipped && (hasEvidenceImages || (value.length >= 8 && !vague));
+        return { ...check, value, passed, tooShort, vague };
+      });
+
+      const score = Math.round((details.filter((item) => item.passed).length / details.length) * 100);
+      let status = "建议先澄清问题";
+      let className = "status-clarify";
+      let copy = "当前更像一个想法，还需要补齐问题、证据和衡量方式。建议先把问题定义清楚，再进入需求评估。";
+      if (score >= 75) {
+        status = "已具备评估条件";
+        className = "status-ready";
+        copy = "需求信息已经比较完整，可以进入内审或产研评估。后续重点看投入、系统影响和优先级。";
+      } else if (score >= 45) {
+        status = "建议补充后评估";
+        className = "status-more";
+        copy = "需求方向基本存在，但仍有关键信息不足。建议业务先补充标记项，提高排期和评估效率。";
+      }
+
+      return { score, details, status, className, copy };
+    }
+
+    function renderBusinessReport() {
+      const report = scoreReport();
+      const view = document.getElementById("businessView");
+      view.innerHTML = `
+        ${scoreBlock(report)}
+        <div class="section">
+          <h3>需求卡片</h3>
+          <div class="grid">
+            ${valueField("初始想法", state.answers.initial)}
+            ${valueField("问题描述", state.answers.problem)}
+            ${valueField("影响对象", state.answers.user)}
+            ${valueField("具体场景与卡点", state.answers.scenario)}
+            ${valueField("问题证据", state.answers.evidence, true)}
+            ${valueField("预期结果与衡量", state.answers.outcome, true)}
+          </div>
+          ${evidenceGallerySection()}
+          ${followUpSection()}
+        </div>
+        <div class="section">
+          <h3>建议补充项</h3>
+          <ul class="list">
+            ${report.details.map((item) => `
+              <li class="${item.passed ? "good" : "warn"}">
+                <strong>${escapeHtml(item.name)}：</strong>${item.passed ? "信息已具备。" : escapeHtml(item.hint)}
+              </li>
+            `).join("")}
+          </ul>
+        </div>
+      `;
+    }
+
+    function renderProductReport() {
+      const report = scoreReport();
+      const missing = report.details.filter((item) => !item.passed).map((item) => item.name);
+      const featureFirst = detectFeatureFirst();
+      const keyProject = detectKeyProject();
+      const view = document.getElementById("productView");
+      view.innerHTML = `
+        ${scoreBlock(report)}
+        <div class="section">
+          <h3>产研评估提示</h3>
+          <ul class="list">
+            <li class="${featureFirst ? "warn" : "good"}"><strong>拍脑袋功能倾向：</strong>${featureFirst ? "初始表达偏功能诉求，建议继续追问问题本身是否成立。" : "当前信息已能看到问题线索。"}</li>
+            <li class="${missing.includes("问题证据") ? "warn" : "good"}"><strong>证据充分度：</strong>${missing.includes("问题证据") ? "证据不足，建议要求补充数据、截图、反馈或案例。" : `已提供问题证据${state.evidenceImages.length ? `，含 ${state.evidenceImages.length} 张图片凭证` : ""}，可进一步核实口径。`}</li>
+            <li class="${missing.includes("衡量方式") ? "warn" : "good"}"><strong>上线后衡量：</strong>${missing.includes("衡量方式") ? "衡量口径不清，存在上线后无法判断产出的风险。" : "已有可观察结果，可转成验收指标。"}</li>
+            <li class="${keyProject ? "warn" : "good"}"><strong>关键项目识别：</strong>${keyProject ? "可能涉及较大投入或跨流程影响，建议补充产研评估后转发负责人确认。" : "暂未识别为关键项目，可按常规需求池处理。"}</li>
+          </ul>
+        </div>
+        <div class="section">
+          <h3>建议结论</h3>
+          <div class="value">${escapeHtml(productConclusion(report, featureFirst, keyProject))}</div>
+        </div>
+      `;
+    }
+
+    function renderOwnerReport() {
+      const text = ownerSummaryText();
+      const view = document.getElementById("ownerView");
+      view.innerHTML = `
+        <div class="section">
+          <h3>负责人确认摘要</h3>
+          <textarea class="summary" id="ownerSummary">${escapeHtml(text)}</textarea>
+          <div class="button-row" style="margin-top: 10px;">
+            <button class="btn" type="button" onclick="copyOwnerSummary()">复制摘要</button>
+            <button class="btn secondary" type="button" onclick="downloadOwnerSummary()">下载 Markdown</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSupplement() {
+      const s = state.supplement;
+      const view = document.getElementById("supplementView");
+      view.innerHTML = `
+        <div class="section">
+          <h3>产研补充区</h3>
+          <div class="supplement-grid">
+            ${supplementField("systems", "涉及系统", s.systems)}
+            ${supplementField("teams", "涉及团队", s.teams)}
+            ${supplementField("effort", "预计投入", s.effort)}
+            ${supplementField("risks", "风险点", s.risks)}
+            ${supplementField("dependencies", "依赖关系", s.dependencies)}
+            ${supplementField("ownerDecision", "需要负责人确认的问题", s.ownerDecision)}
+          </div>
+        </div>
+      `;
+      view.querySelectorAll("textarea").forEach((textarea) => {
+        textarea.addEventListener("input", () => {
+          state.supplement[textarea.dataset.key] = textarea.value;
+          saveState();
+          renderOwnerReport();
+        });
+      });
+    }
+
+    function scoreBlock(report) {
+      return `
+        <div class="score-card">
+          <div class="score" style="--score: ${report.score};"><span>${report.score}</span></div>
+          <div>
+            <div class="status-pill ${report.className}">${escapeHtml(report.status)}</div>
+            <p class="score-copy">${escapeHtml(report.copy)}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function valueField(label, value, full = false) {
+      return `
+        <div class="field ${full ? "full" : ""}">
+          <label>${escapeHtml(label)}</label>
+          <div class="value ${value ? "" : "empty"}">${escapeHtml(value || "暂未填写")}</div>
+        </div>
+      `;
+    }
+
+    function evidenceGallerySection() {
+      if (!state.evidenceImages.length) return "";
+      return `
+        <div class="field full" style="margin-top: 10px;">
+          <label>图片凭证（${state.evidenceImages.length} 张）</label>
+          <div class="image-grid">
+            ${state.evidenceImages.map((image) => `
+              <div class="image-card">
+                <img src="${escapeHtml(image.dataUrl)}" alt="${escapeHtml(image.name)}" />
+                <div class="image-meta" title="${escapeHtml(image.name)}">${escapeHtml(image.name)}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function followUpSection() {
+      const entries = Object.entries(state.followUps);
+      const skipped = Object.keys(state.skipped).map((key) => ({
+        key,
+        question: `${questionLabel(key)} 主问题`,
+        answer: "暂时说不清，先跳过",
+        skipped: true,
+        reason: "主问题跳过"
+      }));
+      const rows = [
+        ...entries.map(([key, item]) => ({ key, ...item })),
+        ...skipped
+      ];
+      if (!rows.length) return "";
+
+      return `
+        <div class="field full" style="margin-top: 10px;">
+          <label>追问与待补充记录</label>
+          <ul class="list">
+            ${rows.map((item) => `
+              <li class="${item.skipped ? "warn" : "good"}">
+                <strong>${escapeHtml(questionLabel(item.key))}：</strong>${escapeHtml(item.question)}<br />
+                <span>${escapeHtml(item.skipped ? "暂时跳过，建议后续补充。" : item.answer)}</span>
+              </li>
+            `).join("")}
+          </ul>
+        </div>
+      `;
+    }
+
+    function questionLabel(key) {
+      return questions.find((question) => question.key === key)?.label || key;
+    }
+
+    function followUpTextForReport() {
+      const rows = Object.entries(state.followUps).map(([key, item]) => {
+        return `- ${questionLabel(key)}：${item.skipped ? "追问后暂时跳过" : item.answer}`;
+      });
+      Object.keys(state.skipped).forEach((key) => {
+        rows.push(`- ${questionLabel(key)}：主问题暂时跳过`);
+      });
+      return rows.length ? rows.join("\n") : "无";
+    }
+
+    function supplementField(key, label, value) {
+      return `
+        <label class="field">
+          <span>${escapeHtml(label)}</span>
+          <textarea data-key="${escapeHtml(key)}" placeholder="由产研评估人补充，业务无需填写。">${escapeHtml(value || "")}</textarea>
+        </label>
+      `;
+    }
+
+    function detectFeatureFirst() {
+      const initial = state.answers.initial || "";
+      const featureWords = ["增加", "新增", "做一个", "开发", "功能", "按钮", "页面", "系统", "提醒", "导出", "报表"];
+      const problemWords = ["问题", "导致", "影响", "无法", "经常", "卡", "错", "慢", "投诉"];
+      return featureWords.some((word) => initial.includes(word)) && !problemWords.some((word) => initial.includes(word));
+    }
+
+    function detectKeyProject() {
+      const text = Object.values(state.answers).join(" ") + " " + Object.values(state.supplement).join(" ");
+      const words = ["跨团队", "多个团队", "核心链路", "财务", "交易", "履约", "数据", "流程调整", "两周", "一个月", "多人", "高风险", "负责人"];
+      return words.some((word) => text.includes(word));
+    }
+
+    function productConclusion(report, featureFirst, keyProject) {
+      if (report.score < 45) return "建议先进入问题澄清，不急于评估方案和排期。重点补齐问题证据、影响范围和上线后的衡量口径。";
+      if (featureFirst) return "建议进入补充沟通。业务已有解决想法，但需要先确认问题是否真实存在，以及该功能是否是必要解。";
+      if (keyProject) return "建议由产研补充系统、团队、投入和风险后，整理负责人确认摘要，再决定是否进入正式评估。";
+      return "可以进入内审或常规需求池。后续重点确认验收指标、实现成本和优先级。";
+    }
+
+    function evidenceImageNames() {
+      if (!state.evidenceImages.length) return "未上传";
+      return state.evidenceImages.map((image, index) => `${index + 1}. ${image.name}`).join("\n");
+    }
+
+    function submissionPackageText() {
+      const report = scoreReport();
+      const missing = report.details.filter((item) => !item.passed).map((item) => item.name);
+      return `# 业务需求自检报告
+
+版本：${VERSION}
+当前判断：${report.status}（${report.score}/100）
+
+## 业务想法
+${state.answers.initial || "暂未填写"}
+
+## 要解决的问题
+${state.answers.problem || "暂未填写"}
+
+## 影响对象
+${state.answers.user || "暂未填写"}
+
+## 具体场景
+${state.answers.scenario || "暂未填写"}
+
+## 问题证据
+文字说明：${state.answers.evidence || "暂未填写"}
+图片凭证：
+${evidenceImageNames()}
+
+## 不解决的影响
+${state.answers.impact || "暂未填写"}
+
+## 预期结果
+${state.answers.outcome || "暂未填写"}
+
+## 时间节点
+${state.answers.timing || "暂未填写"}
+
+## 当前想到的解决方式
+${state.answers.solution || "暂未填写"}
+
+## 是否可以先验证
+${state.answers.validation || "暂未填写"}
+
+## 追问与待补充记录
+${followUpTextForReport()}
+
+## 建议补充项
+${missing.length ? missing.map((item) => `- ${item}`).join("\n") : "暂无明显缺失项，可以交给产研继续评估。"}
+`;
+    }
+
+    function copySubmissionPackage() {
+      navigator.clipboard.writeText(submissionPackageText()).then(() => {
+        const button = document.getElementById("nextBtn");
+        const oldText = button.textContent;
+        button.textContent = "已复制";
+        setTimeout(() => {
+          button.textContent = oldText;
+        }, 1400);
+      });
+    }
+
+    function printRequirementReport() {
+      if (!state.completed) {
+        alert("请先完成左侧自检，再生成需求报告 PDF。");
+        return;
+      }
+      window.print();
+    }
+
+    function ownerSummaryText() {
+      const report = scoreReport();
+      const s = state.supplement;
+      return `# 关键项目负责人确认摘要
+
+版本：${VERSION}
+
+## 需求概述
+${state.answers.initial || "暂未填写"}
+
+## 要解决的问题
+${state.answers.problem || "暂未填写"}
+
+## 影响对象与具体场景
+影响对象：${state.answers.user || "暂未填写"}
+具体场景/卡点：${state.answers.scenario || "暂未填写"}
+
+## 已知证据与影响
+问题证据：${state.answers.evidence || "暂未填写"}
+图片凭证：
+${evidenceImageNames()}
+不解决的影响：${state.answers.impact || "暂未填写"}
+
+## 追问与待补充记录
+${followUpTextForReport()}
+
+## 预期结果与衡量方式
+${state.answers.outcome || "暂未填写"}
+
+## 当前解决思路
+${state.answers.solution || "暂未填写"}
+
+## 产研补充
+涉及系统：${s.systems || "待补充"}
+涉及团队：${s.teams || "待补充"}
+预计投入：${s.effort || "待补充"}
+依赖关系：${s.dependencies || "待补充"}
+风险点：${s.risks || "待补充"}
+
+## 当前清晰度判断
+${report.status}（${report.score}/100）
+
+## 需要负责人确认
+${s.ownerDecision || "是否认可该问题优先级，以及是否投入资源进入正式评估。"}
+`;
+    }
+
+    function copyOwnerSummary() {
+      const textarea = document.getElementById("ownerSummary");
+      navigator.clipboard.writeText(textarea.value);
+    }
+
+    function downloadOwnerSummary() {
+      const blob = new Blob([ownerSummaryText()], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `负责人确认摘要-${new Date().toISOString().slice(0, 10)}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(value) {
+      return String(value || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    init();
+  </script>
+</body>
+</html>
