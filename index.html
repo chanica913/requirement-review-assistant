@@ -627,7 +627,7 @@
         <h1>业务需求评审助手</h1>
         <p>先把你的需求背景、问题证据和预期结果说清楚，填完后会生成一份可以直接发给产研的需求报告。</p>
       </div>
-      <div class="version">v1.2.1 · 2026-05-29</div>
+      <div class="version">v1.2.2 · 2026-05-29</div>
     </header>
 
     <section class="workspace">
@@ -686,8 +686,8 @@
   </main>
 
   <script>
-    const VERSION = "v1.2.1";
-    const STORAGE_KEY = "requirement-review-assistant-v1.2.1";
+    const VERSION = "v1.2.2";
+    const STORAGE_KEY = "requirement-review-assistant-v1.2.2";
 
     const questionBank = {
       initial: {
@@ -1154,7 +1154,7 @@
         return followUp(question, "你提到的是一个想做的功能。它主要想解决哪个具体问题？可以先不用讲方案，只讲现在遇到的麻烦。", "只说功能，缺少问题");
       }
 
-      if (question.key === "problem" && (tooShort || vague || featureFirst)) {
+      if (question.key === "problem" && !hasProblemClue(text) && (tooShort || vague || featureFirst || unknown)) {
         return followUp(question, "这个问题具体表现是什么？比如谁在什么情况下会遇到、会出现什么现象。", "问题描述不够具体");
       }
 
@@ -1162,19 +1162,19 @@
         return followUp(question, "先按你最确定的写就行：这个问题最先影响谁？小B、C、KA运营、供应链BD、商运、财务里更像是哪一类？", "影响对象不清楚");
       }
 
-      if (question.key === "scenario" && (tooShort || vague || !hasScenarioClue(text))) {
+      if (question.key === "scenario" && !hasScenarioClue(text) && (tooShort || vague || unknown)) {
         return followUp(question, "能不能按一次真实经历讲一下？比如某个角色要完成什么事，走到哪一步，哪里卡住或做起来很费劲。", "缺少真实场景");
       }
 
-      if (question.key === "evidence" && !state.evidenceImages.length && (tooShort || unknown || vague)) {
+      if (question.key === "evidence" && !state.evidenceImages.length && !hasEvidenceClue(text) && (tooShort || unknown || vague)) {
         return followUp(question, "有没有一张截图、一条反馈、一个客户案例，或者一个你们最近遇到的具体例子？没有数据也可以先写具体案例。", "证据不足");
       }
 
-      if (question.key === "impact" && (tooShort || vague || unknown)) {
+      if (question.key === "impact" && !hasImpactClue(text) && (tooShort || vague || unknown)) {
         return followUp(question, "这里可以更直白一点：如果不做，是影响GMV、效率、投诉、风险，还是会让某些同事反复人工处理？", "影响不够明确");
       }
 
-      if ((question.key === "outcome" || question.key === "smallOutcome") && (tooShort || vague || unknown || !hasOutcomeClue(text))) {
+      if ((question.key === "outcome" || question.key === "smallOutcome") && !hasOutcomeClue(text) && (tooShort || vague || unknown)) {
         return followUp(question, "做完以后，你希望看到什么变化？比如GMV有提升、处理时间变短、投诉变少、人工操作变少，先写一个你觉得能观察到的变化就行。", "结果不可衡量");
       }
 
@@ -1195,6 +1195,21 @@
       return clues.some((word) => text.includes(word)) || text.length >= 24;
     }
 
+    function hasProblemClue(text) {
+      const clues = ["无法", "不能", "没法", "不会", "卡", "慢", "错", "漏", "投诉", "风险", "困难", "不方便", "门槛", "失败", "达不到", "影响"];
+      return clues.some((word) => text.includes(word)) || text.length >= 18;
+    }
+
+    function hasEvidenceClue(text) {
+      const clues = ["截图", "图片", "数据", "反馈", "案例", "例子", "记录", "聊天", "工单", "投诉", "用户说", "客户说", "最近", "昨天", "今天"];
+      return clues.some((word) => text.includes(word)) || text.length >= 18;
+    }
+
+    function hasImpactClue(text) {
+      const clues = ["GMV", "增长", "效率", "投诉", "风险", "人工", "成本", "流失", "转化", "出错", "错漏", "阻碍", "影响", "损失", "门槛", "无法", "不能"];
+      return clues.some((word) => text.includes(word)) || text.length >= 18;
+    }
+
     function hasRoleClue(text) {
       const normalized = text.replace(/\s+/g, "").toUpperCase();
       const roleWords = ["小B", "KA运营", "供应链BD", "商运", "财务", "店主", "用户", "客户", "运营", "销售", "C端"];
@@ -1202,7 +1217,7 @@
     }
 
     function hasOutcomeClue(text) {
-      const clues = ["GMV", "增长", "提升", "减少", "降低", "变短", "变少", "投诉", "风险", "时间", "次数", "比例", "转化", "%", "分钟", "小时", "天"];
+      const clues = ["GMV", "增长", "提升", "减少", "降低", "变短", "变少", "投诉", "风险", "时间", "次数", "比例", "转化", "%", "分钟", "小时", "天", "清楚", "准确", "少一步", "好找", "展示", "入口", "字段"];
       return clues.some((word) => text.includes(word));
     }
 
@@ -1232,8 +1247,9 @@
         const tooShort = value.length > 0 && value.length < 8;
         const vague = weakWords.some((word) => value.includes(word)) && value.length < 24;
         const hasEvidenceImages = check.key === "evidence" && state.evidenceImages.length > 0;
+        const hasDimensionClue = hasClueForKey(check.key, value);
         const skipped = state.skipped[check.key] || state.followUps[check.key]?.skipped;
-        const passed = !skipped && (hasEvidenceImages || (value.length >= 8 && !vague));
+        const passed = !skipped && (hasEvidenceImages || hasDimensionClue || (value.length >= 8 && !vague));
         return { ...check, value, passed, tooShort, vague };
       });
 
@@ -1252,6 +1268,16 @@
       }
 
       return { score, details, status, className, copy };
+    }
+
+    function hasClueForKey(key, value) {
+      if (key === "problem") return hasProblemClue(value);
+      if (key === "user") return hasRoleClue(value);
+      if (key === "evidence") return hasEvidenceClue(value);
+      if (key === "scenario") return hasScenarioClue(value);
+      if (key === "impact") return hasImpactClue(value);
+      if (key === "outcome" || key === "smallOutcome") return hasOutcomeClue(value);
+      return value.length >= 8;
     }
 
     function renderBusinessReport() {
