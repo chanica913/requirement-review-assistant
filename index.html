@@ -627,7 +627,7 @@
         <h1>业务需求评审助手</h1>
         <p>先把你的需求背景、问题证据和预期结果说清楚，填完后会生成一份可以直接发给产研的需求报告。</p>
       </div>
-      <div class="version">v1.1.0 · 2026-05-19</div>
+      <div class="version">v1.2.0 · 2026-05-29</div>
     </header>
 
     <section class="workspace">
@@ -686,77 +686,100 @@
   </main>
 
   <script>
-    const VERSION = "v1.1.0";
-    const STORAGE_KEY = "requirement-review-assistant-v1.1.0";
+    const VERSION = "v1.2.0";
+    const STORAGE_KEY = "requirement-review-assistant-v1.2.0";
 
-    const questions = [
-      {
+    const questionBank = {
+      initial: {
         key: "initial",
         speaker: "踏冰的小助手",
-        text: "请先用一句话描述你的需求或想法。可以先说“我想要什么”，后面我会帮你一起拆成“到底要解决什么问题”。",
+        text: "你想调整或新增什么？可以先简单说，不用一开始就写得很完整。",
         label: "初始想法"
       },
-      {
+      problem: {
         key: "problem",
         speaker: "踏冰的小助手",
-        text: "这个想法背后，最想解决的具体问题是什么？请尽量描述现象，不急着描述功能。",
-        label: "问题描述"
+        text: "为什么想做这个？现在具体有什么不方便，或者哪里让你觉得需要改一下？",
+        label: "原因与问题"
       },
-      {
+      user: {
         key: "user",
         speaker: "踏冰的小助手",
         text: "这个问题主要影响谁？可以写角色或人群，比如小B、C、KA运营、供应链BD、商运、财务等。",
         label: "影响对象"
       },
-      {
+      evidence: {
+        key: "evidence",
+        speaker: "踏冰的小助手",
+        text: "有没有截图、例子、用户反馈或最近遇到的一次情况？有图片的话也可以直接传上来。",
+        label: "问题证据"
+      },
+      smallOutcome: {
+        key: "smallOutcome",
+        speaker: "踏冰的小助手",
+        text: "你希望调整后变成什么样？比如展示更清楚、少一步操作、字段更准确，或者某个入口更好找。",
+        label: "期望调整结果"
+      },
+      scenario: {
         key: "scenario",
         speaker: "踏冰的小助手",
         text: "这个问题一般是在什么具体场景下发生的？可以按一次真实经历讲：谁在做什么、走到哪一步、哪里卡住了，或者哪里做起来很困难。",
         label: "具体场景与卡点"
       },
-      {
-        key: "evidence",
-        speaker: "踏冰的小助手",
-        text: "有什么证据能证明这个问题存在？可以是数据、截图、客户反馈、具体案例；如果暂时没有，也请说明目前依据是什么。",
-        label: "问题证据"
-      },
-      {
+      impact: {
         key: "impact",
         speaker: "踏冰的小助手",
         text: "如果先不做这件事，实际会有什么麻烦？比如阻碍GMV增长、效率低、用户会投诉、有风险等。",
         label: "不解决的影响"
       },
-      {
+      outcome: {
         key: "outcome",
         speaker: "踏冰的小助手",
         text: "你期望解决后出现什么可观察变化？可以是处理时长、转化率、投诉量、人工操作次数、错误率、使用频次等。",
         label: "预期结果与衡量"
       },
-      {
+      timing: {
         key: "timing",
         speaker: "踏冰的小助手",
         text: "有没有必须赶上的时间节点或业务背景？如果没有，可以写“暂无明确时间节点”。",
         label: "时间节点"
       },
-      {
+      solution: {
         key: "solution",
         speaker: "踏冰的小助手",
         text: "你目前想到的解决方式是什么？这不是最终方案，只是帮助我们理解你的判断。",
         label: "当前解决思路"
       },
-      {
+      validation: {
         key: "validation",
         speaker: "踏冰的小助手",
         text: "在正式开发前，有没有不用开发也能先验证的办法？比如人工试跑、配置调整、小范围试点、运营规则调整。",
         label: "非开发验证方式"
+      },
+      scope: {
+        key: "scope",
+        speaker: "踏冰的小助手",
+        text: "这个需求会不会影响多个角色、多个流程，或者需要别人一起配合？你按业务上看到的情况说就行。",
+        label: "影响范围"
+      },
+      risk: {
+        key: "risk",
+        speaker: "踏冰的小助手",
+        text: "如果这个判断错了，或者做出来没达到预期，可能会有什么风险？比如影响订单、财务、履约、用户体验或内部协作。",
+        label: "判断风险"
       }
-    ];
+    };
+
+    const commonFlow = ["initial", "problem", "user", "evidence"];
+    const smallFlow = ["initial", "problem", "user", "evidence", "smallOutcome", "timing"];
+    const majorFlow = ["initial", "problem", "user", "evidence", "scenario", "impact", "outcome", "timing", "solution", "validation", "scope", "risk"];
 
     const state = loadState();
 
     function defaultState() {
       return {
         step: 0,
+        flow: null,
         completed: false,
         answers: {},
         followUps: {},
@@ -781,6 +804,7 @@
         if (!Array.isArray(saved.evidenceImages)) saved.evidenceImages = [];
         if (!saved.followUps) saved.followUps = {};
         if (!saved.skipped) saved.skipped = {};
+        if (!("flow" in saved)) saved.flow = null;
         if (!("pendingFollowUp" in saved)) saved.pendingFollowUp = null;
         if (typeof saved.completed !== "boolean") saved.completed = false;
         return saved;
@@ -797,8 +821,8 @@
       if (!state.messages.length) {
         state.messages.push({
           role: "assistant",
-          speaker: questions[0].speaker,
-          text: questions[0].text
+          speaker: currentQuestion().speaker,
+          text: currentQuestion().text
         });
       }
       bindEvents();
@@ -829,7 +853,7 @@
       const input = document.getElementById("answerInput");
       const value = input.value.trim();
 
-      const current = questions[state.step];
+      const current = currentQuestion();
       if (state.pendingFollowUp) {
         if (!value) return;
         state.followUps[state.pendingFollowUp.key] = {
@@ -870,7 +894,7 @@
 
     function skipCurrent() {
       if (state.completed) return;
-      const current = questions[state.step];
+      const current = currentQuestion();
       if (state.pendingFollowUp) {
         state.followUps[state.pendingFollowUp.key] = {
           question: state.pendingFollowUp.text,
@@ -893,6 +917,19 @@
     }
 
     function advanceQuestion() {
+      const current = currentQuestion();
+      if (current.key === "evidence" && !state.flow) {
+        state.flow = classifyRequirement();
+        if (state.flow === "major") {
+          state.messages.push({
+            role: "assistant",
+            speaker: "踏冰的小助手",
+            text: "这个需求可能影响范围比较大，我再帮你多补几项。后面产研评估时，会更容易判断要不要做、怎么做。"
+          });
+        }
+      }
+
+      const questions = activeQuestions();
       if (state.step < questions.length - 1) {
         state.step += 1;
         const next = questions[state.step];
@@ -909,7 +946,7 @@
 
     function goBack() {
       if (state.pendingFollowUp) {
-        const current = questions[state.step];
+        const current = currentQuestion();
         delete state.answers[current.key];
         state.pendingFollowUp = null;
         state.messages = state.messages.slice(0, Math.max(1, state.messages.length - 2));
@@ -920,7 +957,7 @@
       if (state.step === 0) return;
       if (state.completed) {
         state.completed = false;
-        const current = questions[state.step];
+        const current = currentQuestion();
         delete state.answers[current.key];
         delete state.followUps[current.key];
         delete state.skipped[current.key];
@@ -930,7 +967,8 @@
         return;
       }
       state.step -= 1;
-      const current = questions[state.step];
+      if (state.step < commonFlow.length) state.flow = null;
+      const current = currentQuestion();
       delete state.answers[current.key];
       delete state.followUps[current.key];
       delete state.skipped[current.key];
@@ -946,8 +984,8 @@
       Object.assign(state, fresh);
       state.messages.push({
         role: "assistant",
-        speaker: questions[0].speaker,
-        text: questions[0].text
+        speaker: currentQuestion().speaker,
+        text: currentQuestion().text
       });
       saveState();
       render();
@@ -985,6 +1023,7 @@
 
     function renderProgress() {
       const answered = Object.keys(state.answers).length;
+      const questions = activeQuestions();
       const input = document.getElementById("answerInput");
       document.getElementById("progressText").textContent = state.completed
         ? "自检已完成"
@@ -999,13 +1038,41 @@
     }
 
     function currentQuestion() {
-      return questions[state.step];
+      return activeQuestions()[state.step] || activeQuestions()[0];
+    }
+
+    function activeQuestions() {
+      const keys = state.flow === "small" ? smallFlow : (state.flow === "major" ? majorFlow : commonFlow);
+      return keys.map((key) => questionBank[key]);
+    }
+
+    function allAnswerText() {
+      return Object.values(state.answers).join(" ");
+    }
+
+    function classifyRequirement() {
+      const text = allAnswerText();
+      const majorWords = [
+        "GMV", "转化", "投诉", "风险", "财务", "供应链", "交易", "履约", "订单", "支付", "结算", "对账",
+        "审批", "自动化", "规则", "配置", "平台", "系统", "流程", "跨团队", "多个角色", "多人", "节点",
+        "KA", "商运", "供应链BD", "小B", "C端", "用户", "核心"
+      ];
+      const smallWords = ["文案", "按钮", "入口", "展示", "字段", "样式", "排序", "筛选", "提示", "复制", "导出", "小优化"];
+      const majorScore = majorWords.filter((word) => text.includes(word)).length;
+      const smallScore = smallWords.filter((word) => text.includes(word)).length;
+      return majorScore >= 1 || text.length > 80 || (smallScore === 0 && text.length > 48) ? "major" : "small";
+    }
+
+    function flowLabel() {
+      if (state.flow === "major") return "建议按重点需求评估";
+      if (state.flow === "small") return "轻量需求";
+      return "待判断";
     }
 
     function renderEvidenceUpload() {
       const upload = document.getElementById("evidenceUpload");
       const preview = document.getElementById("evidencePreview");
-      const isEvidenceStep = questions[state.step]?.key === "evidence";
+      const isEvidenceStep = currentQuestion()?.key === "evidence";
       upload.hidden = !isEvidenceStep || state.completed;
       preview.innerHTML = state.evidenceImages.map((image) => `
         <div class="image-card">
@@ -1107,7 +1174,7 @@
         return followUp(question, "这里可以更直白一点：如果不做，是影响GMV、效率、投诉、风险，还是会让某些同事反复人工处理？", "影响不够明确");
       }
 
-      if (question.key === "outcome" && (tooShort || vague || unknown || !hasOutcomeClue(text))) {
+      if ((question.key === "outcome" || question.key === "smallOutcome") && (tooShort || vague || unknown || !hasOutcomeClue(text))) {
         return followUp(question, "做完以后，你希望看到什么变化？比如GMV有提升、处理时间变短、投诉变少、人工操作变少，先写一个你觉得能观察到的变化就行。", "结果不可衡量");
       }
 
@@ -1134,16 +1201,23 @@
     }
 
     function scoreReport() {
-      const checks = [
-        { key: "problem", name: "问题清晰度", hint: "建议补充具体问题和发生条件。" },
-        { key: "user", name: "影响对象", hint: "建议说明谁被影响、影响频率如何。" },
-        { key: "scenario", name: "具体场景", hint: "建议补充一次真实发生的场景：谁在做什么、走到哪一步、哪里卡住了，或者哪里做起来很困难。" },
-        { key: "evidence", name: "问题证据", hint: "建议补充数据、截图、反馈或具体案例。" },
-        { key: "impact", name: "业务影响", hint: "建议说清楚如果先不做，实际会多出哪些麻烦或成本。" },
-        { key: "outcome", name: "衡量方式", hint: "建议补充可观察指标，哪怕先写预估口径。" },
-        { key: "timing", name: "时间背景", hint: "建议补充是否有活动、节点或管理要求。" },
-        { key: "validation", name: "验证方式", hint: "建议思考是否能先小范围验证。" }
-      ];
+      const checkMap = {
+        problem: { key: "problem", name: "问题清晰度", hint: "建议补充具体问题和发生条件。" },
+        user: { key: "user", name: "影响对象", hint: "建议说明谁被影响、影响频率如何。" },
+        evidence: { key: "evidence", name: "问题证据", hint: "建议补充数据、截图、反馈或具体案例。" },
+        smallOutcome: { key: "smallOutcome", name: "调整结果", hint: "建议补充希望调整后变成什么样。" },
+        scenario: { key: "scenario", name: "具体场景", hint: "建议补充一次真实发生的场景：谁在做什么、走到哪一步、哪里卡住了，或者哪里做起来很困难。" },
+        impact: { key: "impact", name: "业务影响", hint: "建议说清楚如果先不做，实际会多出哪些麻烦或成本。" },
+        outcome: { key: "outcome", name: "衡量方式", hint: "建议补充可观察指标，哪怕先写预估口径。" },
+        timing: { key: "timing", name: "时间背景", hint: "建议补充是否有活动、节点或管理要求。" },
+        solution: { key: "solution", name: "解决思路", hint: "建议补充目前想到的解决方式或参考做法。" },
+        validation: { key: "validation", name: "验证方式", hint: "建议思考是否能先小范围验证。" },
+        scope: { key: "scope", name: "影响范围", hint: "建议说明是否影响多个角色、流程或协作方。" },
+        risk: { key: "risk", name: "风险判断", hint: "建议补充判断错或效果不达预期时的风险。" }
+      };
+      const checks = activeQuestions()
+        .map((question) => checkMap[question.key])
+        .filter(Boolean);
 
       const details = checks.map((check) => {
         const followUpAnswer = state.followUps[check.key] && !state.followUps[check.key].skipped ? state.followUps[check.key].answer : "";
@@ -1182,12 +1256,8 @@
         <div class="section">
           <h3>需求卡片</h3>
           <div class="grid">
-            ${valueField("初始想法", state.answers.initial)}
-            ${valueField("问题描述", state.answers.problem)}
-            ${valueField("影响对象", state.answers.user)}
-            ${valueField("具体场景与卡点", state.answers.scenario)}
-            ${valueField("问题证据", state.answers.evidence, true)}
-            ${valueField("预期结果与衡量", state.answers.outcome, true)}
+            ${valueField("系统判断", flowLabel())}
+            ${activeQuestions().map((question) => valueField(question.label, state.answers[question.key], ["evidence", "scenario", "impact", "outcome", "validation", "scope", "risk"].includes(question.key))).join("")}
           </div>
           ${evidenceGallerySection()}
           ${followUpSection()}
@@ -1338,7 +1408,7 @@
     }
 
     function questionLabel(key) {
-      return questions.find((question) => question.key === key)?.label || key;
+      return questionBank[key]?.label || key;
     }
 
     function followUpTextForReport() {
@@ -1388,42 +1458,19 @@
     function submissionPackageText() {
       const report = scoreReport();
       const missing = report.details.filter((item) => !item.passed).map((item) => item.name);
+      const answerRows = activeQuestions().map((question) => {
+        return `## ${question.label}\n${state.answers[question.key] || "暂未填写"}`;
+      }).join("\n\n");
       return `# 业务需求自检报告
 
 版本：${VERSION}
 当前判断：${report.status}（${report.score}/100）
+系统判断：${flowLabel()}
 
-## 业务想法
-${state.answers.initial || "暂未填写"}
+${answerRows}
 
-## 要解决的问题
-${state.answers.problem || "暂未填写"}
-
-## 影响对象
-${state.answers.user || "暂未填写"}
-
-## 具体场景
-${state.answers.scenario || "暂未填写"}
-
-## 问题证据
-文字说明：${state.answers.evidence || "暂未填写"}
-图片凭证：
+## 图片凭证
 ${evidenceImageNames()}
-
-## 不解决的影响
-${state.answers.impact || "暂未填写"}
-
-## 预期结果
-${state.answers.outcome || "暂未填写"}
-
-## 时间节点
-${state.answers.timing || "暂未填写"}
-
-## 当前想到的解决方式
-${state.answers.solution || "暂未填写"}
-
-## 是否可以先验证
-${state.answers.validation || "暂未填写"}
 
 ## 追问与待补充记录
 ${followUpTextForReport()}
@@ -1455,34 +1502,21 @@ ${missing.length ? missing.map((item) => `- ${item}`).join("\n") : "暂无明显
     function ownerSummaryText() {
       const report = scoreReport();
       const s = state.supplement;
+      const answerRows = activeQuestions().map((question) => {
+        return `## ${question.label}\n${state.answers[question.key] || "暂未填写"}`;
+      }).join("\n\n");
       return `# 关键项目负责人确认摘要
 
 版本：${VERSION}
+系统判断：${flowLabel()}
 
-## 需求概述
-${state.answers.initial || "暂未填写"}
+${answerRows}
 
-## 要解决的问题
-${state.answers.problem || "暂未填写"}
-
-## 影响对象与具体场景
-影响对象：${state.answers.user || "暂未填写"}
-具体场景/卡点：${state.answers.scenario || "暂未填写"}
-
-## 已知证据与影响
-问题证据：${state.answers.evidence || "暂未填写"}
-图片凭证：
+## 图片凭证
 ${evidenceImageNames()}
-不解决的影响：${state.answers.impact || "暂未填写"}
 
 ## 追问与待补充记录
 ${followUpTextForReport()}
-
-## 预期结果与衡量方式
-${state.answers.outcome || "暂未填写"}
-
-## 当前解决思路
-${state.answers.solution || "暂未填写"}
 
 ## 产研补充
 涉及系统：${s.systems || "待补充"}
