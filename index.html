@@ -627,7 +627,7 @@
         <h1>业务需求评审助手</h1>
         <p>先把你的需求背景、问题证据和预期结果说清楚，填完后会生成一份可以直接发给产研的需求报告。</p>
       </div>
-      <div class="version">v1.2.0 · 2026-05-29</div>
+      <div class="version">v1.2.1 · 2026-05-29</div>
     </header>
 
     <section class="workspace">
@@ -686,8 +686,8 @@
   </main>
 
   <script>
-    const VERSION = "v1.2.0";
-    const STORAGE_KEY = "requirement-review-assistant-v1.2.0";
+    const VERSION = "v1.2.1";
+    const STORAGE_KEY = "requirement-review-assistant-v1.2.1";
 
     const questionBank = {
       initial: {
@@ -1158,7 +1158,7 @@
         return followUp(question, "这个问题具体表现是什么？比如谁在什么情况下会遇到、会出现什么现象。", "问题描述不够具体");
       }
 
-      if (question.key === "user" && (tooShort || unknown)) {
+      if (question.key === "user" && !hasRoleClue(text) && (tooShort || unknown)) {
         return followUp(question, "先按你最确定的写就行：这个问题最先影响谁？小B、C、KA运营、供应链BD、商运、财务里更像是哪一类？", "影响对象不清楚");
       }
 
@@ -1193,6 +1193,12 @@
     function hasScenarioClue(text) {
       const clues = ["当", "在", "每次", "比如", "例如", "时候", "流程", "步骤", "环节", "操作", "处理", "审核", "下单", "付款", "发货", "对账"];
       return clues.some((word) => text.includes(word)) || text.length >= 24;
+    }
+
+    function hasRoleClue(text) {
+      const normalized = text.replace(/\s+/g, "").toUpperCase();
+      const roleWords = ["小B", "KA运营", "供应链BD", "商运", "财务", "店主", "用户", "客户", "运营", "销售", "C端"];
+      return normalized === "C" || roleWords.some((word) => text.includes(word));
     }
 
     function hasOutcomeClue(text) {
